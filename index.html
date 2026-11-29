@@ -35,6 +35,7 @@
     ol { padding-right:22px; margin:0; }
     .hidden { display:none !important; }
     .note { font-size:.85rem; color:#5b6b64; }
+    .status { font-size:.95rem; color:var(--green); margin:6px 0 0; }
     .tips { font-size:.9rem; color:#355; background:#eef6f2; border-radius:10px; padding:8px 12px; }
     .spinner { text-align:center; padding:20px; }
     .chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
@@ -54,6 +55,8 @@
     summary { cursor:pointer; font-weight:bold; color:var(--green); }
     details h4 { margin:10px 0 0; }
     details ol { margin-top:4px; }
+    #debug { direction:ltr; text-align:left; font-family:monospace; font-size:12px; line-height:1.5;
+             color:var(--warn); background:#fff5f5; border:1px dashed var(--warn); }
   </style>
 </head>
 <body>
@@ -71,10 +74,14 @@
       <input id="camera" type="file" accept="image/*" capture="environment" />
       <label class="btn secondary" for="gallery">🖼️ گیلری سے منتخب کریں</label>
       <input id="gallery" type="file" accept="image/*" />
+      <p id="fileStatus" class="status hidden"></p>
       <img id="preview" alt="آپ کا کاغذ" />
       <button id="go" class="btn hidden">سمجھاؤ</button>
       <p class="note">ہم آپ کی تصویر محفوظ نہیں کرتے۔ تصویر سمجھانے کے لیے ایک AI سروس کو بھیجی جاتی ہے، اس لیے شناختی کارڈ نمبر اور دوسری پرائیویٹ معلومات پہلے ڈھانپ دیں۔</p>
     </div>
+
+    <!-- Shows only if a script error happens -->
+    <div id="debug" class="card hidden"></div>
 
     <!-- Status messages -->
     <div id="loading" class="card spinner hidden">⏳ کاغذ پڑھا جا رہا ہے...</div>
@@ -160,47 +167,77 @@
     let answerScript = "";
     let shareText = "";
     let speechRate = 0.8;
+    const hasSpeech = "speechSynthesis" in window;
+
+    /* ---------- 0. Show script errors on screen (helps us find problems fast) ---------- */
+    function showDebug(msg) {
+      const d = $("debug");
+      d.textContent = "⚠ " + msg;
+      d.classList.remove("hidden");
+    }
+    window.addEventListener("error", (e) => showDebug(e.message || "script error"));
+    window.addEventListener("unhandledrejection", (e) =>
+      showDebug(String((e.reason && e.reason.message) || e.reason)));
 
     /* ---------- 1. Photo: resize in the browser before upload ----------
        Phone photos are 3-8 MB and the server limit is about 4.5 MB.
        Resizing to 1600px keeps text readable and uploads fast on slow internet. */
-    function resizeImage(file, maxSize = 1600) {
+    async function loadImage(file) {
+      // Preferred: createImageBitmap (fast, respects photo rotation)
+      if (window.createImageBitmap) {
+        try { return await createImageBitmap(file); } catch (e) { /* try the fallback */ }
+      }
+      // Fallback: classic <img> loading
       return new Promise((resolve, reject) => {
         const img = new Image();
         const url = URL.createObjectURL(file);
-        img.onload = () => {
-          const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-          URL.revokeObjectURL(url);
-          resolve(canvas.toDataURL("image/jpeg", 0.85));
-        };
-        img.onerror = reject;
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not decode this image")); };
         img.src = url;
       });
     }
 
+    async function resizeImage(file, maxSize = 1600) {
+      const src = await loadImage(file);
+      const scale = Math.min(1, maxSize / Math.max(src.width, src.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(src.width * scale);
+      canvas.height = Math.round(src.height * scale);
+      canvas.getContext("2d").drawImage(src, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.85);
+    }
+
     function resetOutputs() {
-      speechSynthesis.cancel();
+      if (hasSpeech) speechSynthesis.cancel();
       ["result", "notice", "error", "answerBox", "askError", "askLoading", "copyDone"]
         .forEach((id) => $(id).classList.add("hidden"));
       $("question").value = "";
     }
 
     async function handleFile(e) {
-      const file = e.target.files[0];
+      const input = e.target;
+      const file = input.files && input.files[0];
       if (!file) return;
+      $("fileStatus").textContent = "⏳ تصویر تیار ہو رہی ہے...";
+      $("fileStatus").classList.remove("hidden");
       try {
+        resetOutputs();
         const dataUrl = await resizeImage(file);
         $("preview").src = dataUrl;
         $("preview").style.display = "block";
         imageBase64 = dataUrl.split(",")[1]; // remove "data:image/jpeg;base64,"
         $("go").classList.remove("hidden");
-        resetOutputs();
+        $("fileStatus").textContent = "✅ تصویر منتخب ہو گئی۔ اب «سمجھاؤ» دبائیں۔";
       } catch (err) {
-        showError("تصویر کھل نہیں سکی۔ کوئی دوسری تصویر منتخب کریں۔", false);
+        console.error(err);
+        imageBase64 = null;
+        $("preview").style.display = "none";
+        $("go").classList.add("hidden");
+        $("fileStatus").classList.add("hidden");
+        showError("تصویر کھل نہیں سکی۔ کوئی دوسری تصویر منتخب کریں (JPG یا PNG بہتر ہے)۔", false);
+        showDebug(err && err.message ? err.message : String(err));
+      } finally {
+        input.value = ""; // lets you pick the same photo again
       }
     }
     $("camera").addEventListener("change", handleFile);
@@ -214,7 +251,7 @@
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        const err = new Error("api");
+        const err = new Error("api " + res.status);
         err.busy = res.status === 429;
         throw err;
       }
@@ -248,6 +285,7 @@
         render(data);
       } catch (err) {
         showError(friendlyError(err));
+        showDebug(err && err.message ? err.message : String(err));
       } finally {
         $("loading").classList.add("hidden");
         $("go").disabled = false;
@@ -300,4 +338,125 @@
         li.textContent = s;
         $("steps").appendChild(li);
       });
-      $("stepsCard").classList.toggle("hidden",
+      $("stepsCard").classList.toggle("hidden", !steps.length);
+
+      voiceScript = d.voice_script_ur || d.summary_ur || "";
+
+      // Text for WhatsApp / copy
+      const lines = ["📄 " + (d.doc_type_ur || "کاغذ")];
+      if (d.summary_ur) lines.push(d.summary_ur);
+      if (facts.length) {
+        lines.push("", "اہم باتیں:");
+        facts.forEach((f) => lines.push("• " + f.label_ur + ": " + f.value));
+      }
+      if (steps.length) {
+        lines.push("", "اب کیا کرنا ہے؟");
+        steps.forEach((s, i) => lines.push((i + 1) + ". " + s));
+      }
+      lines.push("", "— روشنائی");
+      shareText = lines.join("\n");
+
+      $("result").classList.remove("hidden");
+      $("result").scrollIntoView({ behavior: "smooth" });
+    }
+
+    /* ---------- 4. Questions about the paper ---------- */
+    async function ask(question) {
+      const q = (question || "").trim();
+      if (!q || !imageBase64) return;
+      $("askBtn").disabled = true;
+      $("askError").classList.add("hidden");
+      $("answerBox").classList.add("hidden");
+      $("askLoading").classList.remove("hidden");
+      try {
+        const d = await callApi({ image: imageBase64, mediaType: "image/jpeg", question: q });
+        $("answerText").textContent = d.answer_ur || "";
+        answerScript = d.voice_script_ur || d.answer_ur || "";
+        $("answerBox").classList.remove("hidden");
+      } catch (err) {
+        $("askError").textContent = friendlyError(err);
+        $("askError").classList.remove("hidden");
+      } finally {
+        $("askLoading").classList.add("hidden");
+        $("askBtn").disabled = false;
+      }
+    }
+    $("askBtn").addEventListener("click", () => ask($("question").value));
+    $("question").addEventListener("keydown", (e) => { if (e.key === "Enter") ask($("question").value); });
+    document.querySelectorAll(".chip").forEach((chip) =>
+      chip.addEventListener("click", () => {
+        $("question").value = chip.dataset.q;
+        ask(chip.dataset.q);
+      })
+    );
+
+    /* ---------- 5. Voice (browser text-to-speech, free) ---------- */
+    function getUrduVoice() {
+      if (!hasSpeech) return null;
+      return speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("ur")) || null;
+    }
+
+    function noVoice() {
+      $("voiceNote").classList.remove("hidden");
+      $("voiceHelp").open = true; // open the setup guide
+    }
+
+    function speakText(text) {
+      if (!hasSpeech) { noVoice(); return; }
+      speechSynthesis.cancel();
+      const urdu = getUrduVoice();
+      if (urdu) $("voiceNote").classList.add("hidden"); else noVoice();
+
+      // One sentence at a time: clearer, and avoids cut-offs on long text
+      const sentences = (text.match(/[^۔.!؟?]+[۔.!؟?]?/g) || [text])
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      sentences.forEach((sentence) => {
+        const u = new SpeechSynthesisUtterance(sentence);
+        if (urdu) { u.voice = urdu; u.lang = urdu.lang; } else { u.lang = "ur-PK"; }
+        u.rate = speechRate;
+        speechSynthesis.speak(u);
+      });
+    }
+
+    $("speak").addEventListener("click", () => speakText(voiceScript));
+    $("speakAnswer").addEventListener("click", () => speakText(answerScript));
+    $("stop").addEventListener("click", () => { if (hasSpeech) speechSynthesis.cancel(); });
+    $("testVoice").addEventListener("click", () =>
+      speakText("السلام علیکم۔ یہ روشنائی کی آواز کا ٹیسٹ ہے۔"));
+
+    // Speed buttons
+    document.querySelectorAll(".speed button").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        speechRate = parseFloat(btn.dataset.rate);
+        document.querySelectorAll(".speed button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      })
+    );
+
+    // Some phones load voices a moment after the page opens
+    if (hasSpeech) speechSynthesis.onvoiceschanged = () => {};
+
+    /* ---------- 6. Share ---------- */
+    $("whatsapp").addEventListener("click", () => {
+      window.open("https://wa.me/?text=" + encodeURIComponent(shareText), "_blank");
+    });
+
+    $("copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(shareText);
+      } catch (e) {
+        // Fallback for older browsers
+        const ta = document.createElement("textarea");
+        ta.value = shareText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      $("copyDone").classList.remove("hidden");
+    });
+  </script>
+</body>
+</html>
