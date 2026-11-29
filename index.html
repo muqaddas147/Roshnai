@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>روشنائی | Roshnai</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu&display=swap" rel="stylesheet" />
+  <style>
+    :root { --green:#0f6b4f; --bg:#f4f7f5; --card:#fff; --text:#1b2a24; --warn:#b42318; --amber:#b54708; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text);
+           font-family:'Noto Nastaliq Urdu', 'Noto Naskh Arabic', Tahoma, sans-serif; line-height:2.2; }
+    header { background:var(--green); color:#fff; padding:16px; text-align:center; }
+    header h1 { margin:0; font-size:1.8rem; }
+    header .en { font-family: Arial, sans-serif; letter-spacing:3px; font-size:.8rem; opacity:.85; display:block; line-height:1.4; }
+    header p { margin:4px 0 0; font-size:.95rem; opacity:.9; }
+    main { max-width:640px; margin:0 auto; padding:16px; }
+    .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px;
+            box-shadow:0 1px 4px rgba(0,0,0,.08); }
+    .btn { display:block; width:100%; border:0; border-radius:12px; padding:14px; font-size:1.1rem;
+           font-family:inherit; background:var(--green); color:#fff; cursor:pointer; margin-top:8px; text-align:center; }
+    .btn.secondary { background:#fff; color:var(--green); border:2px solid var(--green); }
+    .btn:disabled { opacity:.6; }
+    input[type=file] { display:none; }
+    #preview { max-width:100%; border-radius:10px; margin-top:10px; display:none; }
+    .badge { display:inline-block; padding:2px 12px; border-radius:20px; font-size:.9rem; color:#fff; }
+    .scam-likely { background:#fee4e2; border:2px solid var(--warn); color:var(--warn); }
+    .scam-possible { background:#fef0c7; border:2px solid var(--amber); color:var(--amber); }
+    table { width:100%; border-collapse:collapse; }
+    td { padding:6px 4px; border-bottom:1px solid #e5ebe8; vertical-align:top; }
+    td:last-child { font-weight:bold; direction:ltr; text-align:left; font-family:Arial, sans-serif; }
+    ol { padding-right:22px; margin:0; }
+    .hidden { display:none; }
+    .note { font-size:.85rem; color:#5b6b64; }
+    .spinner { text-align:center; padding:20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>روشنائی</h1>
+    <span class="en">ROSHNAI</span>
+    <p>کوئی بھی کاغذ کی تصویر لیں، ہم آسان اردو میں سمجھائیں گے</p>
+  </header>
+
+  <main>
+    <div class="card">
+      <label class="btn" for="camera">📷 تصویر کھینچیں</label>
+      <input id="camera" type="file" accept="image/*" capture="environment" />
+      <label class="btn secondary" for="gallery">🖼️ گیلری سے منتخب کریں</label>
+      <input id="gallery" type="file" accept="image/*" />
+      <img id="preview" alt="آپ کا کاغذ" />
+      <button id="go" class="btn hidden">سمجھاؤ</button>
+      <p class="note">آپ کی تصویر محفوظ نہیں کی جاتی۔ اس میں سے پرائیویٹ معلومات (جیسے شناختی کارڈ نمبر) ڈھانپ دیں تو بہتر ہے۔</p>
+    </div>
+
+    <div id="loading" class="card spinner hidden">⏳ کاغذ پڑھا جا رہا ہے...</div>
+    <div id="error" class="card hidden" style="color:var(--warn)"></div>
+
+    <div id="result" class="hidden">
+      <div id="scam" class="card hidden"></div>
+      <div class="card">
+        <span class="badge" style="background:var(--green)" id="docType"></span>
+        <p id="summary"></p>
+        <button id="speak" class="btn">🔊 سنیں</button>
+        <button id="stop" class="btn secondary">⏹️ بند کریں</button>
+        <p id="voiceNote" class="note hidden">آپ کے فون میں اردو آواز نہیں ملی۔ سیٹنگز میں "Google Text-to-speech" میں اردو ڈاؤن لوڈ کریں۔</p>
+      </div>
+      <div class="card" id="factsCard"><h3>اہم باتیں</h3><table id="facts"></table></div>
+      <div class="card" id="stepsCard"><h3>اب کیا کرنا ہے؟</h3><ol id="steps"></ol></div>
+      <p class="note">یہ صرف کاغذ پر لکھی بات سمجھاتا ہے۔ یہ ڈاکٹر، وکیل یا متعلقہ دفتر کا متبادل نہیں۔ کوئی شک ہو تو متعلقہ دفتر سے پوچھیں۔</p>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let imageBase64 = null;
+    let voiceScript = "";
+
+    // 1. Resize the photo in the browser before upload.
+    //    Phone photos are 3-8 MB; the server limit is about 4.5 MB.
+    //    Resizing to 1600px keeps text readable and makes upload fast on slow internet.
+    function resizeImage(file, maxSize = 1600) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+          resolve(dataUrl);
+        };
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+
+    async function handleFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const dataUrl = await resizeImage(file);
+      $("preview").src = dataUrl;
+      $("preview").style.display = "block";
+      imageBase64 = dataUrl.split(",")[1]; // remove "data:image/jpeg;base64,"
+      $("go").classList.remove("hidden");
+      $("result").classList.add("hidden");
+      $("error").classList.add("hidden");
+    }
+    $("camera").addEventListener("change", handleFile);
+    $("gallery").addEventListener("change", handleFile);
+
+    // 2. Send to our backend and show results
+    $("go").addEventListener("click", async () => {
+      $("loading").classList.remove("hidden");
+      $("result").classList.add("hidden");
+      $("error").classList.add("hidden");
+      $("go").disabled = true;
+      try {
+        const res = await fetch("/api/explain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: imageBase64, mediaType: "image/jpeg" }),
+        });
+        if (!res.ok) throw new Error("server");
+        const data = await res.json();
+        render(data);
+      } catch (err) {
+        showError("معذرت، کچھ مسئلہ ہو گیا۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔");
+      } finally {
+        $("loading").classList.add("hidden");
+        $("go").disabled = false;
+      }
+    });
+
+    function showError(msg) {
+      $("error").textContent = msg;
+      $("error").classList.remove("hidden");
+    }
+
+    function render(d) {
+      if (!d.readable) {
+        showError(d.summary_ur || "تصویر صاف نہیں ہے۔ براہ کرم روشنی میں دوبارہ تصویر لیں۔");
+        return;
+      }
+      // Scam banner
+      const scam = $("scam");
+      scam.className = "card hidden";
+      if (d.scam_risk === "likely" || d.scam_risk === "possible") {
+        scam.className = "card " + (d.scam_risk === "likely" ? "scam-likely" : "scam-possible");
+        scam.innerHTML = "⚠️ <b>" + (d.scam_risk === "likely" ? "خبردار! یہ دھوکا لگتا ہے" : "احتیاط کریں") +
+          "</b><br>" + escapeHtml(d.scam_note_ur || "");
+      }
+      $("docType").textContent = d.doc_type_ur || "";
+      $("summary").textContent = d.summary_ur || "";
+
+      // Key facts table
+      $("facts").innerHTML = "";
+      (d.key_facts || []).forEach((f) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = "<td>" + escapeHtml(f.label_ur) + "</td><td>" + escapeHtml(f.value) + "</td>";
+        $("facts").appendChild(tr);
+      });
+      $("factsCard").classList.toggle("hidden", !(d.key_facts || []).length);
+
+      // Steps
+      $("steps").innerHTML = "";
+      (d.next_steps_ur || []).forEach((s) => {
+        const li = document.createElement("li");
+        li.textContent = s;
+        $("steps").appendChild(li);
+      });
+      $("stepsCard").classList.toggle("hidden", !(d.next_steps_ur || []).length);
+
+      voiceScript = d.voice_script_ur || d.summary_ur || "";
+      $("result").classList.remove("hidden");
+      $("result").scrollIntoView({ behavior: "smooth" });
+    }
+
+    // Always escape text from the AI before putting it in HTML (prevents HTML injection)
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // 3. Voice: browser text-to-speech, no extra cost
+    function speak() {
+      if (!("speechSynthesis" in window)) { $("voiceNote").classList.remove("hidden"); return; }
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(voiceScript);
+      const voices = speechSynthesis.getVoices();
+      const urdu = voices.find((v) => v.lang.toLowerCase().startsWith("ur"));
+      if (urdu) { u.voice = urdu; u.lang = urdu.lang; $("voiceNote").classList.add("hidden"); }
+      else { u.lang = "ur-PK"; $("voiceNote").classList.remove("hidden"); }
+      u.rate = 0.9; // a little slower is easier to follow
+      speechSynthesis.speak(u);
+    }
+    $("speak").addEventListener("click", speak);
+    $("stop").addEventListener("click", () => speechSynthesis.cancel());
+    if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
+  </script>
+</body>
+</html>
