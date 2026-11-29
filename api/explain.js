@@ -23,6 +23,10 @@ Return ONLY valid JSON, no other text, in exactly this format:
   "voice_script_ur": ""
 }`;
 
+// Model name lives in an environment variable so you can change it
+// in Vercel without editing code if a model is unavailable on the free tier.
+const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Only POST allowed" });
@@ -38,47 +42,52 @@ module.exports = async function handler(req, res) {
     if (image.length > 4_000_000) {
       return res.status(413).json({ error: "Image too large" });
     }
-    const type = mediaType === "image/png" ? "image/png" : "image/jpeg";
+    const mimeType = mediaType === "image/png" ? "image/png" : "image/jpeg";
 
-    const apiResponse = await fetch("https://api.anthropic.com/v1/messages", {
+    const url =
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
+      MODEL +
+      ":generateContent";
+
+    const apiResponse = await fetch(url, {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-api-key": process.env.ANTHROPIC_API_KEY,
-        "anthropic-version": "2023-06-01",
+        "x-goog-api-key": process.env.GEMINI_API_KEY,
       },
       body: JSON.stringify({
-        model: "claude-sonnet-5-5", // switch to "claude-haiku-5-5" for cheaper/faster
-        max_tokens: 1500,
-        system: SYSTEM_PROMPT,
-        messages: [
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: [
           {
             role: "user",
-            content: [
-              {
-                type: "image",
-                source: { type: "base64", media_type: type, data: image },
-              },
-              { type: "text", text: "Please explain this document." },
+            parts: [
+              { inlineData: { mimeType, data: image } },
+              { text: "Please explain this document." },
             ],
           },
         ],
+        generationConfig: {
+          responseMimeType: "application/json", // forces pure JSON output
+          temperature: 0.2, // low = more careful, less inventing
+          maxOutputTokens: 4096,
+        },
       }),
     });
 
     if (!apiResponse.ok) {
       const detail = await apiResponse.text();
-      console.error("API error:", detail);
+      console.error("API error:", apiResponse.status, detail);
       return res.status(502).json({ error: "AI service error" });
     }
 
     const data = await apiResponse.json();
-    const text = (data.content || [])
-      .filter((b) => b.type === "text")
-      .map((b) => b.text)
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const text = parts
+      .filter((p) => typeof p.text === "string" && !p.thought)
+      .map((p) => p.text)
       .join("");
 
-    // The model should return pure JSON, but strip code fences just in case
+    // Strip code fences just in case, then parse
     const clean = text.replace(/```json|```/g, "").trim();
     const result = JSON.parse(clean);
 
