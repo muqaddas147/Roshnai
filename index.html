@@ -27,6 +27,7 @@
     .badge { display:inline-block; padding:2px 12px; border-radius:20px; font-size:.9rem; color:#fff; }
     .scam-likely { background:#fee4e2; border:2px solid var(--warn); color:var(--warn); }
     .scam-possible { background:#fef0c7; border:2px solid var(--amber); color:var(--amber); }
+    .verify { background:#e8f1fb; border:2px solid #2b6cb0; color:#1a365d; }
     .notice { background:#fef0c7; border:2px solid var(--amber); color:#7a2e0e; }
     .errorcard { background:#fee4e2; border:2px solid var(--warn); color:var(--warn); }
     table { width:100%; border-collapse:collapse; }
@@ -63,13 +64,13 @@
   <header>
     <h1>روشنائی</h1>
     <span class="en">ROSHNAI</span>
-    <p>کوئی بھی کاغذ کی تصویر لیں، ہم آسان اردو میں سمجھائیں گے</p>
+    <p>کوئی بھی کاغذ یا میسج کی تصویر لیں، ہم آسان اردو میں سمجھائیں گے</p>
   </header>
 
   <main>
     <!-- Step 1: choose a photo -->
     <div class="card">
-      <p class="tips">📌 بہتر نتیجے کے لیے: روشنی میں تصویر لیں • پورا کاغذ فریم میں رکھیں • فون سیدھا رکھیں تاکہ لکھائی صاف آئے۔</p>
+      <p class="tips">📌 بہتر نتیجے کے لیے: روشنی میں تصویر لیں • پورا کاغذ فریم میں رکھیں • فون سیدھا رکھیں تاکہ لکھائی صاف آئے۔ میسج کا اسکرین شاٹ بھی چلے گا۔</p>
       <label class="btn" for="camera">📷 تصویر کھینچیں</label>
       <input id="camera" type="file" accept="image/*" capture="environment" />
       <label class="btn secondary" for="gallery">🖼️ گیلری سے منتخب کریں</label>
@@ -94,6 +95,7 @@
     <!-- Results -->
     <div id="result" class="hidden">
       <div id="scam" class="card hidden"></div>
+      <div id="verify" class="card verify hidden"></div>
 
       <div class="card">
         <span class="badge" style="background:var(--green)" id="docType"></span>
@@ -117,7 +119,7 @@
           <button class="chip" data-q="کتنے پیسے دینے ہیں؟">💰 کتنے پیسے دینے ہیں؟</button>
           <button class="chip" data-q="آخری تاریخ کیا ہے؟">📅 آخری تاریخ کیا ہے؟</button>
           <button class="chip" data-q="مجھے کہاں جانا ہے یا کس سے رابطہ کرنا ہے؟">📍 کہاں جانا ہے؟</button>
-          <button class="chip" data-q="اگر میں یہ نہ کروں تو کیا ہوگا؟">⚠️ نہ کروں تو کیا ہوگا؟</button>
+          <button class="chip" data-q="کیا اس میں دھوکے کی کوئی نشانی ہے؟">🕵️ کیا یہ دھوکا ہو سکتا ہے؟</button>
         </div>
         <div class="askrow">
           <input id="question" type="text" maxlength="300" placeholder="یا اپنا سوال لکھیں..." />
@@ -138,7 +140,7 @@
         <p id="copyDone" class="note hidden">✅ کاپی ہو گیا</p>
       </div>
 
-      <p class="note">یہ صرف کاغذ پر لکھی بات سمجھاتا ہے۔ یہ ڈاکٹر، وکیل یا متعلقہ دفتر کا متبادل نہیں۔ کوئی شک ہو تو متعلقہ دفتر سے پوچھیں۔</p>
+      <p class="note">روشنائی صرف لکھی ہوئی بات سمجھاتی ہے اور دھوکے کی نشانیوں سے خبردار کرتی ہے۔ یہ تصدیق نہیں کر سکتی کہ کاغذ یا میسج اصلی ہے۔ کوئی بھی قدم اٹھانے سے پہلے متعلقہ ادارے کے سرکاری نمبر پر فون کر کے پوچھ لیں۔ یہ ڈاکٹر یا وکیل کا متبادل بھی نہیں۔</p>
     </div>
 
     <!-- Urdu voice setup guide (always available) -->
@@ -209,7 +211,7 @@
 
     function resetOutputs() {
       if (hasSpeech) speechSynthesis.cancel();
-      ["result", "notice", "error", "answerBox", "askError", "askLoading", "copyDone"]
+      ["result", "notice", "error", "answerBox", "askError", "askLoading", "copyDone", "scam", "verify"]
         .forEach((id) => $(id).classList.add("hidden"));
       $("question").value = "";
     }
@@ -308,13 +310,30 @@
         return;
       }
 
-      // Scam banner
+      // Scam banner with the exact reasons found
+      const risk = d.scam_risk;
+      const signals = (d.scam_signals_ur || []).filter(Boolean);
+      const flagged = risk === "likely" || risk === "possible";
       const scam = $("scam");
       scam.className = "card hidden";
-      if (d.scam_risk === "likely" || d.scam_risk === "possible") {
-        scam.className = "card " + (d.scam_risk === "likely" ? "scam-likely" : "scam-possible");
-        scam.innerHTML = "⚠️ <b>" + (d.scam_risk === "likely" ? "خبردار! یہ دھوکا لگتا ہے" : "احتیاط کریں") +
-          "</b><br>" + escapeHtml(d.scam_note_ur || "");
+      if (flagged) {
+        scam.className = "card " + (risk === "likely" ? "scam-likely" : "scam-possible");
+        let html = "⚠️ <b>" + (risk === "likely" ? "خبردار! یہ دھوکا لگتا ہے" : "احتیاط کریں! اس میں شک کی نشانیاں ہیں") + "</b>";
+        if (d.scam_note_ur) html += "<br>" + escapeHtml(d.scam_note_ur);
+        if (signals.length) {
+          html += "<ul style='margin:6px 0 0;padding-right:20px'>" +
+            signals.map((s) => "<li>" + escapeHtml(s) + "</li>").join("") + "</ul>";
+        }
+        scam.innerHTML = html;
+      }
+
+      // "Verify first" reminder for messages and notifications
+      const verify = $("verify");
+      if (d.verify_tip_ur) {
+        verify.textContent = "🔎 " + d.verify_tip_ur;
+        verify.classList.remove("hidden");
+      } else {
+        verify.classList.add("hidden");
       }
 
       $("docType").textContent = d.doc_type_ur || "";
@@ -343,7 +362,10 @@
       voiceScript = d.voice_script_ur || d.summary_ur || "";
 
       // Text for WhatsApp / copy
-      const lines = ["📄 " + (d.doc_type_ur || "کاغذ")];
+      const lines = [];
+      if (risk === "likely") lines.push("⚠️ خبردار: یہ میسج دھوکا لگتا ہے!", "");
+      else if (risk === "possible") lines.push("⚠️ احتیاط: اس میں شک کی نشانیاں ہیں۔", "");
+      lines.push("📄 " + (d.doc_type_ur || "کاغذ"));
       if (d.summary_ur) lines.push(d.summary_ur);
       if (facts.length) {
         lines.push("", "اہم باتیں:");
