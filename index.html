@@ -6,7 +6,7 @@
   <title>روشنائی | Roshnai</title>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu&display=swap" rel="stylesheet" />
   <style>
-    :root { --green:#0f6b4f; --bg:#f4f7f5; --card:#fff; --text:#1b2a24; --warn:#b42318; --amber:#b54708; }
+    :root { --green:#0f6b4f; --bg:#f4f7f5; --card:#fff; --text:#1b2a24; --warn:#b42318; --amber:#b54708; --line:#e5ebe8; }
     * { box-sizing: border-box; }
     body { margin:0; background:var(--bg); color:var(--text);
            font-family:'Noto Nastaliq Urdu', 'Noto Naskh Arabic', Tahoma, sans-serif; line-height:2.2; }
@@ -20,19 +20,40 @@
     .btn { display:block; width:100%; border:0; border-radius:12px; padding:14px; font-size:1.1rem;
            font-family:inherit; background:var(--green); color:#fff; cursor:pointer; margin-top:8px; text-align:center; }
     .btn.secondary { background:#fff; color:var(--green); border:2px solid var(--green); }
+    .btn.small { display:inline-block; width:auto; padding:6px 16px; font-size:.95rem; margin:4px 0 0 6px; }
     .btn:disabled { opacity:.6; }
     input[type=file] { display:none; }
     #preview { max-width:100%; border-radius:10px; margin-top:10px; display:none; }
     .badge { display:inline-block; padding:2px 12px; border-radius:20px; font-size:.9rem; color:#fff; }
     .scam-likely { background:#fee4e2; border:2px solid var(--warn); color:var(--warn); }
     .scam-possible { background:#fef0c7; border:2px solid var(--amber); color:var(--amber); }
+    .notice { background:#fef0c7; border:2px solid var(--amber); color:#7a2e0e; }
+    .errorcard { background:#fee4e2; border:2px solid var(--warn); color:var(--warn); }
     table { width:100%; border-collapse:collapse; }
-    td { padding:6px 4px; border-bottom:1px solid #e5ebe8; vertical-align:top; }
+    td { padding:6px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
     td:last-child { font-weight:bold; direction:ltr; text-align:left; font-family:Arial, sans-serif; }
     ol { padding-right:22px; margin:0; }
-    .hidden { display:none; }
+    .hidden { display:none !important; }
     .note { font-size:.85rem; color:#5b6b64; }
+    .tips { font-size:.9rem; color:#355; background:#eef6f2; border-radius:10px; padding:8px 12px; }
     .spinner { text-align:center; padding:20px; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+    .chip { border:1.5px solid var(--green); color:var(--green); background:#fff; border-radius:20px;
+            padding:2px 14px; font-family:inherit; font-size:.95rem; cursor:pointer; line-height:2; }
+    .speed { display:flex; gap:6px; align-items:center; margin-top:6px; font-size:.9rem; }
+    .speed button { border:1.5px solid var(--green); background:#fff; color:var(--green); border-radius:16px;
+                    font-family:inherit; padding:0 14px; cursor:pointer; line-height:2; }
+    .speed button.active { background:var(--green); color:#fff; }
+    .askrow { display:flex; gap:6px; }
+    .askrow input { flex:1; padding:8px 12px; border:2px solid var(--line); border-radius:12px;
+                    font-family:inherit; font-size:1rem; min-width:0; }
+    .askrow button { width:auto; margin:0; padding:8px 18px; }
+    .answer { background:#eef6f2; border-radius:10px; padding:8px 14px; margin-top:8px; }
+    details { background:var(--card); border-radius:14px; padding:12px 16px; margin-bottom:14px;
+              box-shadow:0 1px 4px rgba(0,0,0,.08); }
+    summary { cursor:pointer; font-weight:bold; color:var(--green); }
+    details h4 { margin:10px 0 0; }
+    details ol { margin-top:4px; }
   </style>
 </head>
 <body>
@@ -43,42 +64,106 @@
   </header>
 
   <main>
+    <!-- Step 1: choose a photo -->
     <div class="card">
+      <p class="tips">📌 بہتر نتیجے کے لیے: روشنی میں تصویر لیں • پورا کاغذ فریم میں رکھیں • فون سیدھا رکھیں تاکہ لکھائی صاف آئے۔</p>
       <label class="btn" for="camera">📷 تصویر کھینچیں</label>
       <input id="camera" type="file" accept="image/*" capture="environment" />
       <label class="btn secondary" for="gallery">🖼️ گیلری سے منتخب کریں</label>
       <input id="gallery" type="file" accept="image/*" />
       <img id="preview" alt="آپ کا کاغذ" />
       <button id="go" class="btn hidden">سمجھاؤ</button>
-      <p class="note">آپ کی تصویر محفوظ نہیں کی جاتی۔ اس میں سے پرائیویٹ معلومات (جیسے شناختی کارڈ نمبر) ڈھانپ دیں تو بہتر ہے۔</p>
+      <p class="note">ہم آپ کی تصویر محفوظ نہیں کرتے۔ تصویر سمجھانے کے لیے ایک AI سروس کو بھیجی جاتی ہے، اس لیے شناختی کارڈ نمبر اور دوسری پرائیویٹ معلومات پہلے ڈھانپ دیں۔</p>
     </div>
 
+    <!-- Status messages -->
     <div id="loading" class="card spinner hidden">⏳ کاغذ پڑھا جا رہا ہے...</div>
-    <div id="error" class="card hidden" style="color:var(--warn)"></div>
+    <div id="notice" class="card notice hidden"></div>
+    <div id="error" class="card errorcard hidden">
+      <span id="errorText"></span>
+      <button id="retry" class="btn secondary small">🔄 دوبارہ کوشش کریں</button>
+    </div>
 
+    <!-- Results -->
     <div id="result" class="hidden">
       <div id="scam" class="card hidden"></div>
+
       <div class="card">
         <span class="badge" style="background:var(--green)" id="docType"></span>
         <p id="summary"></p>
         <button id="speak" class="btn">🔊 سنیں</button>
         <button id="stop" class="btn secondary">⏹️ بند کریں</button>
-        <p id="voiceNote" class="note hidden">آپ کے فون میں اردو آواز نہیں ملی۔ سیٹنگز میں "Google Text-to-speech" میں اردو ڈاؤن لوڈ کریں۔</p>
+        <div class="speed">
+          <span>رفتار:</span>
+          <button id="slow" class="active" data-rate="0.8">آہستہ</button>
+          <button id="normal" data-rate="1">عام</button>
+        </div>
+        <p id="voiceNote" class="note hidden">آپ کے فون میں اردو آواز نہیں ملی۔ نیچے "اردو آواز کیسے لگائیں؟" میں طریقہ دیکھیں۔</p>
       </div>
+
       <div class="card" id="factsCard"><h3>اہم باتیں</h3><table id="facts"></table></div>
       <div class="card" id="stepsCard"><h3>اب کیا کرنا ہے؟</h3><ol id="steps"></ol></div>
+
+      <div class="card">
+        <h3>اس کاغذ کے بارے میں سوال پوچھیں</h3>
+        <div class="chips">
+          <button class="chip" data-q="کتنے پیسے دینے ہیں؟">💰 کتنے پیسے دینے ہیں؟</button>
+          <button class="chip" data-q="آخری تاریخ کیا ہے؟">📅 آخری تاریخ کیا ہے؟</button>
+          <button class="chip" data-q="مجھے کہاں جانا ہے یا کس سے رابطہ کرنا ہے؟">📍 کہاں جانا ہے؟</button>
+          <button class="chip" data-q="اگر میں یہ نہ کروں تو کیا ہوگا؟">⚠️ نہ کروں تو کیا ہوگا؟</button>
+        </div>
+        <div class="askrow">
+          <input id="question" type="text" maxlength="300" placeholder="یا اپنا سوال لکھیں..." />
+          <button id="askBtn" class="btn">پوچھیں</button>
+        </div>
+        <div id="askLoading" class="note hidden">⏳ جواب تیار ہو رہا ہے...</div>
+        <div id="askError" class="note hidden" style="color:var(--warn)"></div>
+        <div id="answerBox" class="answer hidden">
+          <div id="answerText"></div>
+          <button id="speakAnswer" class="btn secondary small">🔊 جواب سنیں</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>کسی کو بھیجیں</h3>
+        <button id="whatsapp" class="btn">📲 واٹس ایپ پر بھیجیں</button>
+        <button id="copy" class="btn secondary">📋 کاپی کریں</button>
+        <p id="copyDone" class="note hidden">✅ کاپی ہو گیا</p>
+      </div>
+
       <p class="note">یہ صرف کاغذ پر لکھی بات سمجھاتا ہے۔ یہ ڈاکٹر، وکیل یا متعلقہ دفتر کا متبادل نہیں۔ کوئی شک ہو تو متعلقہ دفتر سے پوچھیں۔</p>
     </div>
+
+    <!-- Urdu voice setup guide (always available) -->
+    <details id="voiceHelp">
+      <summary>🔧 اردو آواز کیسے لگائیں؟</summary>
+      <h4>اینڈرائیڈ فون</h4>
+      <ol>
+        <li>سیٹنگز کھولیں ← سسٹم (یا جنرل مینجمنٹ) ← زبان اور ان پٹ۔</li>
+        <li>"ٹیکسٹ ٹو اسپیچ" (Text-to-speech) کھولیں اور "Speech Services by Google" منتخب کریں۔ اگر موجود نہ ہو تو پلے اسٹور سے انسٹال کریں۔</li>
+        <li>اس کے ساتھ گیئر (⚙️) دبائیں ← "Install voice data" ← "Urdu (Pakistan)" ڈاؤن لوڈ کریں۔</li>
+        <li>براؤزر مکمل بند کر کے دوبارہ کھولیں، پھر 🔊 دبائیں۔</li>
+      </ol>
+      <h4>آئی فون</h4>
+      <ol>
+        <li>سیٹنگز ← ایکسیسبیلٹی ← Spoken Content ← Voices۔</li>
+        <li>فہرست میں اردو ہو تو ڈاؤن لوڈ کریں۔ اگر اردو نہ ہو تو اس فون پر آواز نہیں چلے گی، لیکن تحریر پڑھی جا سکتی ہے۔</li>
+      </ol>
+      <button id="testVoice" class="btn secondary small">🔈 آواز ٹیسٹ کریں</button>
+    </details>
   </main>
 
   <script>
     const $ = (id) => document.getElementById(id);
     let imageBase64 = null;
     let voiceScript = "";
+    let answerScript = "";
+    let shareText = "";
+    let speechRate = 0.8;
 
-    // 1. Resize the photo in the browser before upload.
-    //    Phone photos are 3-8 MB; the server limit is about 4.5 MB.
-    //    Resizing to 1600px keeps text readable and makes upload fast on slow internet.
+    /* ---------- 1. Photo: resize in the browser before upload ----------
+       Phone photos are 3-8 MB and the server limit is about 4.5 MB.
+       Resizing to 1600px keeps text readable and uploads fast on slow internet. */
     function resizeImage(file, maxSize = 1600) {
       return new Promise((resolve, reject) => {
         const img = new Image();
@@ -90,61 +175,101 @@
           canvas.height = Math.round(img.height * scale);
           canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
           URL.revokeObjectURL(url);
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-          resolve(dataUrl);
+          resolve(canvas.toDataURL("image/jpeg", 0.85));
         };
         img.onerror = reject;
         img.src = url;
       });
     }
 
+    function resetOutputs() {
+      speechSynthesis.cancel();
+      ["result", "notice", "error", "answerBox", "askError", "askLoading", "copyDone"]
+        .forEach((id) => $(id).classList.add("hidden"));
+      $("question").value = "";
+    }
+
     async function handleFile(e) {
       const file = e.target.files[0];
       if (!file) return;
-      const dataUrl = await resizeImage(file);
-      $("preview").src = dataUrl;
-      $("preview").style.display = "block";
-      imageBase64 = dataUrl.split(",")[1]; // remove "data:image/jpeg;base64,"
-      $("go").classList.remove("hidden");
-      $("result").classList.add("hidden");
-      $("error").classList.add("hidden");
+      try {
+        const dataUrl = await resizeImage(file);
+        $("preview").src = dataUrl;
+        $("preview").style.display = "block";
+        imageBase64 = dataUrl.split(",")[1]; // remove "data:image/jpeg;base64,"
+        $("go").classList.remove("hidden");
+        resetOutputs();
+      } catch (err) {
+        showError("تصویر کھل نہیں سکی۔ کوئی دوسری تصویر منتخب کریں۔", false);
+      }
     }
     $("camera").addEventListener("change", handleFile);
     $("gallery").addEventListener("change", handleFile);
 
-    // 2. Send to our backend and show results
-    $("go").addEventListener("click", async () => {
+    /* ---------- 2. Talk to our backend ---------- */
+    async function callApi(payload) {
+      const res = await fetch("/api/explain", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = new Error("api");
+        err.busy = res.status === 429;
+        throw err;
+      }
+      return res.json();
+    }
+
+    function friendlyError(err) {
+      return err.busy
+        ? "سروس اس وقت مصروف ہے۔ ایک منٹ بعد دوبارہ کوشش کریں۔"
+        : "معذرت، کچھ مسئلہ ہو گیا۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔";
+    }
+
+    function showError(msg, withRetry = true) {
+      $("errorText").textContent = msg;
+      $("retry").classList.toggle("hidden", !withRetry);
+      $("error").classList.remove("hidden");
+    }
+
+    function showNotice(msg) {
+      $("notice").textContent = "📷 " + msg;
+      $("notice").classList.remove("hidden");
+    }
+
+    async function explain() {
+      if (!imageBase64) return;
+      resetOutputs();
       $("loading").classList.remove("hidden");
-      $("result").classList.add("hidden");
-      $("error").classList.add("hidden");
       $("go").disabled = true;
       try {
-        const res = await fetch("/api/explain", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ image: imageBase64, mediaType: "image/jpeg" }),
-        });
-        if (!res.ok) throw new Error("server");
-        const data = await res.json();
+        const data = await callApi({ image: imageBase64, mediaType: "image/jpeg" });
         render(data);
       } catch (err) {
-        showError("معذرت، کچھ مسئلہ ہو گیا۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔");
+        showError(friendlyError(err));
       } finally {
         $("loading").classList.add("hidden");
         $("go").disabled = false;
       }
-    });
+    }
+    $("go").addEventListener("click", explain);
+    $("retry").addEventListener("click", explain);
 
-    function showError(msg) {
-      $("error").textContent = msg;
-      $("error").classList.remove("hidden");
+    /* ---------- 3. Show the result ---------- */
+    // Always escape text from the AI before putting it in HTML (prevents HTML injection)
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
     function render(d) {
       if (!d.readable) {
-        showError(d.summary_ur || "تصویر صاف نہیں ہے۔ براہ کرم روشنی میں دوبارہ تصویر لیں۔");
+        // Not an error: the photo was blurry or not a document
+        showNotice(d.summary_ur || "تصویر صاف نہیں ہے۔ براہ کرم روشنی میں کسی اصل کاغذ کی دوبارہ تصویر لیں۔");
         return;
       }
+
       // Scam banner
       const scam = $("scam");
       scam.className = "card hidden";
@@ -153,53 +278,26 @@
         scam.innerHTML = "⚠️ <b>" + (d.scam_risk === "likely" ? "خبردار! یہ دھوکا لگتا ہے" : "احتیاط کریں") +
           "</b><br>" + escapeHtml(d.scam_note_ur || "");
       }
+
       $("docType").textContent = d.doc_type_ur || "";
       $("summary").textContent = d.summary_ur || "";
 
       // Key facts table
+      const facts = d.key_facts || [];
       $("facts").innerHTML = "";
-      (d.key_facts || []).forEach((f) => {
+      facts.forEach((f) => {
         const tr = document.createElement("tr");
         tr.innerHTML = "<td>" + escapeHtml(f.label_ur) + "</td><td>" + escapeHtml(f.value) + "</td>";
         $("facts").appendChild(tr);
       });
-      $("factsCard").classList.toggle("hidden", !(d.key_facts || []).length);
+      $("factsCard").classList.toggle("hidden", !facts.length);
 
       // Steps
+      const steps = d.next_steps_ur || [];
       $("steps").innerHTML = "";
-      (d.next_steps_ur || []).forEach((s) => {
+      steps.forEach((s) => {
         const li = document.createElement("li");
         li.textContent = s;
         $("steps").appendChild(li);
       });
-      $("stepsCard").classList.toggle("hidden", !(d.next_steps_ur || []).length);
-
-      voiceScript = d.voice_script_ur || d.summary_ur || "";
-      $("result").classList.remove("hidden");
-      $("result").scrollIntoView({ behavior: "smooth" });
-    }
-
-    // Always escape text from the AI before putting it in HTML (prevents HTML injection)
-    function escapeHtml(s) {
-      return String(s ?? "").replace(/[&<>"']/g, (c) =>
-        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-    }
-
-    // 3. Voice: browser text-to-speech, no extra cost
-    function speak() {
-      if (!("speechSynthesis" in window)) { $("voiceNote").classList.remove("hidden"); return; }
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(voiceScript);
-      const voices = speechSynthesis.getVoices();
-      const urdu = voices.find((v) => v.lang.toLowerCase().startsWith("ur"));
-      if (urdu) { u.voice = urdu; u.lang = urdu.lang; $("voiceNote").classList.add("hidden"); }
-      else { u.lang = "ur-PK"; $("voiceNote").classList.remove("hidden"); }
-      u.rate = 0.9; // a little slower is easier to follow
-      speechSynthesis.speak(u);
-    }
-    $("speak").addEventListener("click", speak);
-    $("stop").addEventListener("click", () => speechSynthesis.cancel());
-    if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => {};
-  </script>
-</body>
-</html>
+      $("stepsCard").classList.toggle("hidden",
