@@ -23,9 +23,47 @@ Return ONLY valid JSON, no other text, in exactly this format:
   "voice_script_ur": ""
 }`;
 
-// Model name lives in an environment variable so you can change it
-// in Vercel without editing code if a model is unavailable on the free tier.
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+// Models are tried in this order. If GEMINI_MODEL is set in Vercel, it goes first.
+// A 404 means "this model is not available to you", so we move on to the next one.
+const MODELS = [
+  process.env.GEMINI_MODEL,
+  "gemini-3.5-flash",
+  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash-lite",
+  "gemini-2.5-flash",
+].filter(Boolean);
+
+async function callGemini(model, mimeType, image) {
+  const url =
+    "https://generativelanguage.googleapis.com/v1beta/models/" +
+    model +
+    ":generateContent";
+
+  return fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-goog-api-key": process.env.GEMINI_API_KEY,
+    },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { inlineData: { mimeType, data: image } },
+            { text: "Please explain this document." },
+          ],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: "application/json", // forces pure JSON output
+        temperature: 0.2, // low = more careful, less inventing
+        maxOutputTokens: 4096,
+      },
+    }),
+  });
+}
 
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
@@ -44,41 +82,31 @@ module.exports = async function handler(req, res) {
     }
     const mimeType = mediaType === "image/png" ? "image/png" : "image/jpeg";
 
-    const url =
-      "https://generativelanguage.googleapis.com/v1beta/models/" +
-      MODEL +
-      ":generateContent";
+    let apiResponse = null;
+    let usedModel = null;
 
-    const apiResponse = await fetch(url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-goog-api-key": process.env.GEMINI_API_KEY,
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [
-          {
-            role: "user",
-            parts: [
-              { inlineData: { mimeType, data: image } },
-              { text: "Please explain this document." },
-            ],
-          },
-        ],
-        generationConfig: {
-          responseMimeType: "application/json", // forces pure JSON output
-          temperature: 0.2, // low = more careful, less inventing
-          maxOutputTokens: 4096,
-        },
-      }),
-    });
+    for (const model of [...new Set(MODELS)]) {
+      const r = await callGemini(model, mimeType, image);
+      if (r.status === 404) {
+        console.error("Model not available, trying next:", model);
+        continue;
+      }
+      apiResponse = r;
+      usedModel = model;
+      break;
+    }
+
+    if (!apiResponse) {
+      return res.status(502).json({ error: "No model available" });
+    }
 
     if (!apiResponse.ok) {
       const detail = await apiResponse.text();
-      console.error("API error:", apiResponse.status, detail);
+      console.error("API error:", usedModel, apiResponse.status, detail);
       return res.status(502).json({ error: "AI service error" });
     }
+
+    console.log("Answered with model:", usedModel);
 
     const data = await apiResponse.json();
     const parts = data?.candidates?.[0]?.content?.parts || [];
