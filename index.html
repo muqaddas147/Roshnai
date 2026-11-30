@@ -7,13 +7,16 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu&display=swap" rel="stylesheet" />
   <style>
     :root { --green:#0f6b4f; --bg:#f4f7f5; --card:#fff; --text:#1b2a24; --warn:#b42318; --amber:#b54708; --line:#e5ebe8; }
+    html.large { font-size: 20px; }
     * { box-sizing: border-box; }
     body { margin:0; background:var(--bg); color:var(--text);
            font-family:'Noto Nastaliq Urdu', 'Noto Naskh Arabic', Tahoma, sans-serif; line-height:2.2; }
-    header { background:var(--green); color:#fff; padding:16px; text-align:center; }
+    header { background:var(--green); color:#fff; padding:16px; text-align:center; position:relative; }
     header h1 { margin:0; font-size:1.8rem; }
     header .en { font-family: Arial, sans-serif; letter-spacing:3px; font-size:.8rem; opacity:.85; display:block; line-height:1.4; }
     header p { margin:4px 0 0; font-size:.95rem; opacity:.9; }
+    #largeText { position:absolute; top:12px; left:12px; background:#fff; color:var(--green); border:0;
+                 border-radius:10px; padding:2px 10px; font-size:1rem; cursor:pointer; line-height:1.8; }
     main { max-width:640px; margin:0 auto; padding:16px; }
     .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px;
             box-shadow:0 1px 4px rgba(0,0,0,.08); }
@@ -23,11 +26,18 @@
     .btn.small { display:inline-block; width:auto; padding:6px 16px; font-size:.95rem; margin:4px 0 0 6px; }
     .btn:disabled { opacity:.6; }
     input[type=file] { display:none; }
-    #preview { max-width:100%; border-radius:10px; margin-top:10px; display:none; }
+    .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .thumb { position:relative; width:30%; min-width:90px; }
+    .thumb img { width:100%; border-radius:10px; display:block; border:1px solid var(--line); }
+    .thumb button { position:absolute; top:4px; right:4px; width:26px; height:26px; border:0; border-radius:50%;
+                    background:rgba(0,0,0,.65); color:#fff; cursor:pointer; line-height:26px; padding:0; }
     .badge { display:inline-block; padding:2px 12px; border-radius:20px; font-size:.9rem; color:#fff; }
     .scam-likely { background:#fee4e2; border:2px solid var(--warn); color:var(--warn); }
-    .scam-possible { background:#fef0c7; border:2px solid var(--amber); color:var(--amber); }
-    .verify { background:#e8f1fb; border:2px solid #2b6cb0; color:#1a365d; }
+    .scam-possible { background:#fef0c7; border:2px solid var(--amber); color:#7a2e0e; }
+    .scam-unverified { background:#e8f1fb; border:2px solid #2563a8; color:#15395f; }
+    .scam-none { background:#eaf7ef; border:2px solid #2f855a; color:#1d5a3a; }
+    .reasons { margin:4px 0; padding-right:20px; }
+    .ev { font-family: Arial, sans-serif; font-size:.85rem; background:rgba(255,255,255,.7); border-radius:6px; padding:0 6px; }
     .notice { background:#fef0c7; border:2px solid var(--amber); color:#7a2e0e; }
     .errorcard { background:#fee4e2; border:2px solid var(--warn); color:var(--warn); }
     table { width:100%; border-collapse:collapse; }
@@ -49,43 +59,50 @@
     .askrow { display:flex; gap:6px; }
     .askrow input { flex:1; padding:8px 12px; border:2px solid var(--line); border-radius:12px;
                     font-family:inherit; font-size:1rem; min-width:0; }
-    .askrow button { width:auto; margin:0; padding:8px 18px; }
+    .askrow button { width:auto; margin:0; padding:8px 14px; }
     .answer { background:#eef6f2; border-radius:10px; padding:8px 14px; margin-top:8px; }
     details { background:var(--card); border-radius:14px; padding:12px 16px; margin-bottom:14px;
               box-shadow:0 1px 4px rgba(0,0,0,.08); }
     summary { cursor:pointer; font-weight:bold; color:var(--green); }
     details h4 { margin:10px 0 0; }
     details ol { margin-top:4px; }
+    details.faq { box-shadow:none; border-radius:0; margin:0; padding:6px 0; border-bottom:1px solid var(--line); background:none; }
+    details.faq p { margin:4px 0 8px; }
+    #emergency { border:2px solid var(--warn); }
+    #emergency summary { color:var(--warn); }
     #debug { direction:ltr; text-align:left; font-family:monospace; font-size:12px; line-height:1.5;
              color:var(--warn); background:#fff5f5; border:1px dashed var(--warn); }
+    footer { text-align:center; font-size:.8rem; color:#5b6b64; padding:8px 16px 24px; }
   </style>
 </head>
 <body>
   <header>
+    <button id="largeText" title="بڑا فونٹ">🔠</button>
     <h1>روشنائی</h1>
     <span class="en">ROSHNAI</span>
-    <p>کوئی بھی کاغذ یا میسج کی تصویر لیں، ہم آسان اردو میں سمجھائیں گے</p>
+    <p>کوئی بھی کاغذ یا پیغام کی تصویر لیں، ہم آسان اردو میں سمجھائیں گے اور دھوکے سے خبردار کریں گے</p>
   </header>
 
   <main>
-    <!-- Step 1: choose a photo -->
+    <!-- Step 1: choose photos (up to 3 pages) -->
     <div class="card">
-      <p class="tips">📌 بہتر نتیجے کے لیے: روشنی میں تصویر لیں • پورا کاغذ فریم میں رکھیں • فون سیدھا رکھیں تاکہ لکھائی صاف آئے۔ میسج کا اسکرین شاٹ بھی چلے گا۔</p>
+      <p class="tips">📌 بہتر نتیجے کے لیے: روشنی میں تصویر لیں • پورا کاغذ فریم میں رکھیں • فون سیدھا رکھیں۔ کاغذ کے کئی صفحات ہوں تو زیادہ سے زیادہ 3 تصاویر شامل کریں۔ موبائل پیغام ہو تو اسکرین شاٹ بھی چلے گا، اس میں بھیجنے والے کا نمبر یا نام ضرور آنے دیں۔</p>
       <label class="btn" for="camera">📷 تصویر کھینچیں</label>
       <input id="camera" type="file" accept="image/*" capture="environment" />
-      <label class="btn secondary" for="gallery">🖼️ گیلری سے منتخب کریں</label>
-      <input id="gallery" type="file" accept="image/*" />
+      <label class="btn secondary" for="gallery">🖼️ گیلری یا اسکرین شاٹ منتخب کریں</label>
+      <input id="gallery" type="file" accept="image/*" multiple />
+      <div id="thumbs" class="thumbs"></div>
       <p id="fileStatus" class="status hidden"></p>
-      <img id="preview" alt="آپ کا کاغذ" />
       <button id="go" class="btn hidden">سمجھاؤ</button>
+      <button id="newBtn" class="btn secondary hidden">🆕 نیا کاغذ شروع کریں</button>
       <p class="note">ہم آپ کی تصویر محفوظ نہیں کرتے۔ تصویر سمجھانے کے لیے ایک AI سروس کو بھیجی جاتی ہے، اس لیے شناختی کارڈ نمبر اور دوسری پرائیویٹ معلومات پہلے ڈھانپ دیں۔</p>
     </div>
 
-    <!-- Shows only if a script error happens -->
+    <!-- Shows only when the link ends with ?debug=1 -->
     <div id="debug" class="card hidden"></div>
 
     <!-- Status messages -->
-    <div id="loading" class="card spinner hidden">⏳ کاغذ پڑھا جا رہا ہے...</div>
+    <div id="loading" class="card spinner hidden">⏳ کاغذ پڑھا جا رہا ہے اور جانچ ہو رہی ہے...</div>
     <div id="notice" class="card notice hidden"></div>
     <div id="error" class="card errorcard hidden">
       <span id="errorText"></span>
@@ -95,7 +112,6 @@
     <!-- Results -->
     <div id="result" class="hidden">
       <div id="scam" class="card hidden"></div>
-      <div id="verify" class="card verify hidden"></div>
 
       <div class="card">
         <span class="badge" style="background:var(--green)" id="docType"></span>
@@ -112,6 +128,10 @@
 
       <div class="card" id="factsCard"><h3>اہم باتیں</h3><table id="facts"></table></div>
       <div class="card" id="stepsCard"><h3>اب کیا کرنا ہے؟</h3><ol id="steps"></ol></div>
+      <div class="card hidden" id="deadlineCard">
+        <button id="calBtn" class="btn secondary" style="margin-top:0"></button>
+        <p class="note">فون کیلنڈر میں یاد دہانی بنانے سے پہلے تاریخ کاغذ سے ایک بار ضرور چیک کر لیں۔</p>
+      </div>
 
       <div class="card">
         <h3>اس کاغذ کے بارے میں سوال پوچھیں</h3>
@@ -119,10 +139,12 @@
           <button class="chip" data-q="کتنے پیسے دینے ہیں؟">💰 کتنے پیسے دینے ہیں؟</button>
           <button class="chip" data-q="آخری تاریخ کیا ہے؟">📅 آخری تاریخ کیا ہے؟</button>
           <button class="chip" data-q="مجھے کہاں جانا ہے یا کس سے رابطہ کرنا ہے؟">📍 کہاں جانا ہے؟</button>
-          <button class="chip" data-q="کیا اس میں دھوکے کی کوئی نشانی ہے؟">🕵️ کیا یہ دھوکا ہو سکتا ہے؟</button>
+          <button class="chip" data-q="اگر میں یہ نہ کروں تو کیا ہوگا؟">⚠️ نہ کروں تو کیا ہوگا؟</button>
+          <button class="chip" data-q="کیا یہ پیغام اصلی ہے یا دھوکا ہو سکتا ہے؟">🕵️ اصلی ہے یا دھوکا؟</button>
         </div>
         <div class="askrow">
           <input id="question" type="text" maxlength="300" placeholder="یا اپنا سوال لکھیں..." />
+          <button id="mic" class="btn secondary hidden" title="بول کر پوچھیں">🎤</button>
           <button id="askBtn" class="btn">پوچھیں</button>
         </div>
         <div id="askLoading" class="note hidden">⏳ جواب تیار ہو رہا ہے...</div>
@@ -140,10 +162,51 @@
         <p id="copyDone" class="note hidden">✅ کاپی ہو گیا</p>
       </div>
 
-      <p class="note">روشنائی صرف لکھی ہوئی بات سمجھاتی ہے اور دھوکے کی نشانیوں سے خبردار کرتی ہے۔ یہ تصدیق نہیں کر سکتی کہ کاغذ یا میسج اصلی ہے۔ کوئی بھی قدم اٹھانے سے پہلے متعلقہ ادارے کے سرکاری نمبر پر فون کر کے پوچھ لیں۔ یہ ڈاکٹر یا وکیل کا متبادل بھی نہیں۔</p>
+      <p class="note">یہ صرف کاغذ پر لکھی بات سمجھاتا ہے اور دھوکے کی نشانیاں بتاتا ہے۔ یہ ڈاکٹر، وکیل یا متعلقہ دفتر کا متبادل نہیں، اور تصویر سے کسی پیغام کا اصلی ہونا ثابت نہیں ہو سکتا۔</p>
     </div>
 
-    <!-- Urdu voice setup guide (always available) -->
+    <!-- Emergency guide -->
+    <details id="emergency">
+      <summary>🚨 میں نے OTP، پن یا پیسے بھیج دیے ہیں، اب کیا کروں؟</summary>
+      <ol>
+        <li>فوراً اپنے بینک، ایزی پیسہ یا جاز کیش کی <b>سرکاری ہیلپ لائن</b> پر کال کریں اور کارڈ یا اکاؤنٹ بلاک کروائیں۔ نمبر اپنے کارڈ، بل یا آفیشل ایپ سے لیں، مشکوک پیغام والے نمبر سے نہیں۔</li>
+        <li>اپنے پاس ورڈ اور پن فوراً تبدیل کریں۔</li>
+        <li>پیغام، نمبر اور رقم بھیجنے کا اسکرین شاٹ محفوظ رکھیں۔ پیغام ڈیلیٹ نہ کریں۔</li>
+        <li>سائبر کرائم کی شکایت کریں: FIA/NCCIA ہیلپ لائن <b dir="ltr">1991</b> یا آن لائن شکایت کے لیے fia.gov.pk/cyber-crime۔ فوری خطرے میں پولیس کے لیے <b dir="ltr">15</b>۔</li>
+        <li>مزید پیسے ہرگز نہ بھیجیں، چاہے کوئی "رقم واپس دلانے" کا وعدہ کرے۔ یہ بھی عام دھوکا ہے۔</li>
+      </ol>
+    </details>
+
+    <!-- FAQ -->
+    <div class="card">
+      <h3>❓ اکثر پوچھے جانے والے سوالات</h3>
+      <details class="faq"><summary>روشنائی کیا کرتی ہے؟</summary>
+        <p>آپ کاغذ، بل، نوٹس، نسخے یا موبائل پیغام کی تصویر دیں۔ روشنائی اسے آسان اردو میں سمجھاتی ہے، ضروری باتیں اور اگلے قدم بتاتی ہے، آواز میں سناتی ہے، اور دھوکے کی نشانیاں دیکھ کر خبردار کرتی ہے۔</p></details>
+      <details class="faq"><summary>کیا میری تصویر محفوظ ہوتی ہے؟</summary>
+        <p>ہم تصویر اپنے پاس محفوظ نہیں کرتے۔ لیکن سمجھانے کے لیے تصویر ایک AI سروس کو بھیجی جاتی ہے، اس لیے شناختی کارڈ نمبر، اکاؤنٹ نمبر اور دوسری نجی معلومات پہلے ڈھانپ دیں۔</p></details>
+      <details class="faq"><summary>کیا روشنائی کی ہر بات سو فیصد درست ہوتی ہے؟</summary>
+        <p>نہیں۔ AI سے غلطی ہو سکتی ہے، خاص طور پر دھندلی تصویر میں۔ رقم اور تاریخ ہمیشہ اصل کاغذ سے ایک بار ملا لیں۔ بڑے فیصلے سے پہلے متعلقہ دفتر، ڈاکٹر یا وکیل سے پوچھیں۔</p></details>
+      <details class="faq"><summary>روشنائی جعلی پیغام کیسے پہچانتی ہے؟</summary>
+        <p>یہ پیغام میں خطرے کی نشانیاں ڈھونڈتی ہے: OTP یا شناختی کارڈ مانگنا، پیسے مانگنا، ڈرانا یا جلدی کروانا، انعام کا لالچ، مشکوک لنک یا نمبر، اور بھیجنے والے کا نام اور نمبر نہ ملنا۔ لیکن یہ ثابت نہیں کر سکتی کہ پیغام اصلی ہے۔ اس لیے کسی بھی پیغام پر عمل کرنے سے پہلے ادارے کے سرکاری نمبر یا ایپ سے خود تصدیق کریں۔</p></details>
+      <details class="faq"><summary>کیا اصلی بینک یا سرکاری ادارہ کبھی OTP یا پن مانگتا ہے؟</summary>
+        <p>نہیں، کبھی نہیں۔ OTP، پن، پاس ورڈ یا کارڈ نمبر کسی کو نہ بتائیں، چاہے وہ خود کو بینک، پولیس یا حکومت کا ملازم کہے۔</p></details>
+      <details class="faq"><summary>اگر پیغام میں انعام یا امدادی رقم کا کہا جائے؟</summary>
+        <p>جو انعام آپ نے جیتا ہی نہیں، وہ نہیں ملتا۔ امدادی رقم کے نام پر شناختی کارڈ، فیس یا کوڈ مانگنے والے پیغامات عام طور پر دھوکا ہوتے ہیں۔ پہلے متعلقہ ادارے کے سرکاری دفتر یا ہیلپ لائن سے پوچھیں۔</p></details>
+      <details class="faq"><summary>اچھی تصویر کیسے لیں؟</summary>
+        <p>روشنی میں، کاغذ سیدھا رکھ کر، پورا کاغذ فریم میں لیں۔ سائے اور چمک سے بچیں۔ کئی صفحات ہوں تو ہر صفحے کی الگ تصویر لیں (زیادہ سے زیادہ 3)۔ موبائل پیغام ہو تو اسکرین شاٹ لیں اور اوپر بھیجنے والے کا نمبر یا نام بھی شامل کریں۔</p></details>
+      <details class="faq"><summary>کون سے کاغذ سمجھا سکتی ہے؟</summary>
+        <p>بجلی، گیس اور فون کے بل، سرکاری نوٹس اور خطوط، اسکول یا یونیورسٹی کے نوٹس، بینک اور موبائل پیغامات، ڈاکٹر کا نسخہ (صرف جو لکھا ہے وہ سمجھاتی ہے) اور فارم۔</p></details>
+      <details class="faq"><summary>آواز کیوں نہیں چلتی یا اچھی کیوں نہیں؟</summary>
+        <p>آواز آپ کے فون کی اپنی اردو آواز سے آتی ہے۔ اگر نہ ہو تو نیچے "اردو آواز کیسے لگائیں؟" والا طریقہ استعمال کریں، اور رفتار "آہستہ" رکھیں۔</p></details>
+      <details class="faq"><summary>ایپ کو موبائل کی ہوم اسکرین پر کیسے رکھیں؟</summary>
+        <p>کروم میں اوپر تین نقطوں (⋮) کے مینو سے "Add to Home screen" یا "Install app" منتخب کریں۔</p></details>
+      <details class="faq"><summary>کیا یہ مفت ہے؟</summary>
+        <p>جی ہاں، استعمال مفت ہے۔ اگر سروس مصروف ہو تو ایک منٹ بعد دوبارہ کوشش کریں۔</p></details>
+      <details class="faq"><summary>کوئی مسئلہ آئے تو؟</summary>
+        <p>صفحہ دوبارہ کھولیں، تصویر صاف لیں اور دوبارہ کوشش کریں۔ انٹرنیٹ بھی چیک کریں۔</p></details>
+    </div>
+
+    <!-- Urdu voice setup guide -->
     <details id="voiceHelp">
       <summary>🔧 اردو آواز کیسے لگائیں؟</summary>
       <h4>اینڈرائیڈ فون</h4>
@@ -160,19 +223,38 @@
       </ol>
       <button id="testVoice" class="btn secondary small">🔈 آواز ٹیسٹ کریں</button>
     </details>
+
+    <!-- About -->
+    <div class="card">
+      <h3>ℹ️ روشنائی کے بارے میں</h3>
+      <p><b>مسئلہ:</b> دور دراز علاقوں میں بہت سے لوگ انگریزی یا رسمی کاغذات سمجھ نہیں پاتے، اس لیے تاریخیں چھوٹ جاتی ہیں، غلط ادائیگی ہو جاتی ہے یا جعلی پیغامات کا شکار ہو جاتے ہیں۔</p>
+      <p><b>حل:</b> تصویر لیں ← آسان اردو میں وضاحت ← دھوکے کی جانچ ← آواز، سوال و جواب اور اگلے قدم۔</p>
+      <p>
+        <span class="badge" style="background:var(--green)">SDG 10 · کم عدم مساوات</span>
+        <span class="badge" style="background:#2563a8">SDG 4 · معیاری تعلیم</span>
+      </p>
+      <p class="note">Bhimber AI Hackathon 2026 (Connect Kashmir) کے لیے بنائی گئی۔</p>
+    </div>
   </main>
+
+  <footer>یہ ایپ سمجھانے کے لیے AI (Google Gemini) استعمال کرتی ہے۔ بھیجنے سے پہلے نجی معلومات ڈھانپ دیں۔</footer>
 
   <script>
     const $ = (id) => document.getElementById(id);
-    let imageBase64 = null;
+    const DEBUG = /[?&]debug/.test(location.search);
+    const MAX_PAGES = 3;
+    let pageFiles = [];   // original photos chosen by the user (File objects)
+    let pages = [];       // resized photos (base64) that are sent to the server
     let voiceScript = "";
     let answerScript = "";
     let shareText = "";
+    let deadline = null;
     let speechRate = 0.8;
     const hasSpeech = "speechSynthesis" in window;
 
-    /* ---------- 0. Show script errors on screen (helps us find problems fast) ---------- */
+    /* ---------- 0. Debug box: only visible when the link ends with ?debug=1 ---------- */
     function showDebug(msg) {
+      if (!DEBUG) return;
       const d = $("debug");
       d.textContent = "⚠ " + msg;
       d.classList.remove("hidden");
@@ -181,15 +263,17 @@
     window.addEventListener("unhandledrejection", (e) =>
       showDebug(String((e.reason && e.reason.message) || e.reason)));
 
-    /* ---------- 1. Photo: resize in the browser before upload ----------
-       Phone photos are 3-8 MB and the server limit is about 4.5 MB.
-       Resizing to 1600px keeps text readable and uploads fast on slow internet. */
+    /* ---------- Large text toggle (helps older users) ---------- */
+    $("largeText").addEventListener("click", () =>
+      document.documentElement.classList.toggle("large"));
+
+    /* ---------- 1. Photos: resize in the browser before upload ----------
+       Phone photos are 3-8 MB and the server limit is about 4.5 MB in total.
+       With more pages we shrink each photo a little more so all of them fit. */
     async function loadImage(file) {
-      // Preferred: createImageBitmap (fast, respects photo rotation)
       if (window.createImageBitmap) {
         try { return await createImageBitmap(file); } catch (e) { /* try the fallback */ }
       }
-      // Fallback: classic <img> loading
       return new Promise((resolve, reject) => {
         const img = new Image();
         const url = URL.createObjectURL(file);
@@ -199,54 +283,119 @@
       });
     }
 
-    async function resizeImage(file, maxSize = 1600) {
+    async function resizeImage(file, maxSize, quality) {
       const src = await loadImage(file);
       const scale = Math.min(1, maxSize / Math.max(src.width, src.height));
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(src.width * scale);
       canvas.height = Math.round(src.height * scale);
       canvas.getContext("2d").drawImage(src, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL("image/jpeg", 0.85);
+      return canvas.toDataURL("image/jpeg", quality);
+    }
+
+    function setStatus(msg) {
+      $("fileStatus").textContent = msg;
+      $("fileStatus").classList.toggle("hidden", !msg);
+    }
+
+    function renderThumbs(urls) {
+      const box = $("thumbs");
+      box.innerHTML = "";
+      urls.forEach((u, i) => {
+        const wrap = document.createElement("div");
+        wrap.className = "thumb";
+        const img = document.createElement("img");
+        img.src = u;
+        img.alt = "صفحہ " + (i + 1);
+        const rm = document.createElement("button");
+        rm.type = "button";
+        rm.textContent = "✕";
+        rm.title = "ہٹائیں";
+        rm.addEventListener("click", () => removePage(i));
+        wrap.appendChild(img);
+        wrap.appendChild(rm);
+        box.appendChild(wrap);
+      });
+    }
+
+    function updateUi() {
+      const n = pages.length;
+      $("go").classList.toggle("hidden", n === 0);
+      $("newBtn").classList.toggle("hidden", n === 0);
+      setStatus(n ? "✅ " + n + " صفحہ منتخب ہوا۔ مزید صفحہ شامل کر سکتے ہیں (زیادہ سے زیادہ 3) یا «سمجھاؤ» دبائیں۔" : "");
+    }
+
+    async function rebuildPages() {
+      const n = pageFiles.length;
+      const size = n <= 1 ? 1600 : n === 2 ? 1400 : 1200;
+      const quality = n <= 1 ? 0.85 : 0.8;
+      const urls = [];
+      for (const f of pageFiles) urls.push(await resizeImage(f, size, quality));
+      pages = urls.map((u) => u.split(",")[1]); // remove "data:image/jpeg;base64,"
+      renderThumbs(urls);
     }
 
     function resetOutputs() {
       if (hasSpeech) speechSynthesis.cancel();
-      ["result", "notice", "error", "answerBox", "askError", "askLoading", "copyDone", "scam", "verify"]
+      ["result", "notice", "error", "answerBox", "askError", "askLoading", "copyDone", "deadlineCard"]
         .forEach((id) => $(id).classList.add("hidden"));
       $("question").value = "";
     }
 
     async function handleFile(e) {
       const input = e.target;
-      const file = input.files && input.files[0];
-      if (!file) return;
-      $("fileStatus").textContent = "⏳ تصویر تیار ہو رہی ہے...";
-      $("fileStatus").classList.remove("hidden");
+      const files = Array.from(input.files || []);
+      input.value = ""; // lets you pick the same photo again
+      if (!files.length) return;
+
+      const room = MAX_PAGES - pageFiles.length;
+      if (room <= 0) {
+        setStatus("زیادہ سے زیادہ 3 صفحات شامل ہو سکتے ہیں۔ کوئی صفحہ ہٹا کر دوبارہ کوشش کریں۔");
+        return;
+      }
+      const backup = pageFiles.slice();
+      setStatus("⏳ تصویر تیار ہو رہی ہے...");
       try {
         resetOutputs();
-        const dataUrl = await resizeImage(file);
-        $("preview").src = dataUrl;
-        $("preview").style.display = "block";
-        imageBase64 = dataUrl.split(",")[1]; // remove "data:image/jpeg;base64,"
-        $("go").classList.remove("hidden");
-        $("fileStatus").textContent = "✅ تصویر منتخب ہو گئی۔ اب «سمجھاؤ» دبائیں۔";
+        pageFiles = pageFiles.concat(files.slice(0, room));
+        await rebuildPages();
+        updateUi();
       } catch (err) {
         console.error(err);
-        imageBase64 = null;
-        $("preview").style.display = "none";
-        $("go").classList.add("hidden");
-        $("fileStatus").classList.add("hidden");
+        pageFiles = backup; // go back to the pages that worked
+        try { await rebuildPages(); } catch (e2) { pages = []; renderThumbs([]); }
+        updateUi();
         showError("تصویر کھل نہیں سکی۔ کوئی دوسری تصویر منتخب کریں (JPG یا PNG بہتر ہے)۔", false);
         showDebug(err && err.message ? err.message : String(err));
-      } finally {
-        input.value = ""; // lets you pick the same photo again
       }
     }
     $("camera").addEventListener("change", handleFile);
     $("gallery").addEventListener("change", handleFile);
 
+    async function removePage(i) {
+      pageFiles.splice(i, 1);
+      resetOutputs();
+      setStatus("⏳ تصویر تیار ہو رہی ہے...");
+      try { await rebuildPages(); } catch (err) { pages = []; renderThumbs([]); showDebug(String(err)); }
+      updateUi();
+    }
+
+    $("newBtn").addEventListener("click", () => {
+      pageFiles = [];
+      pages = [];
+      renderThumbs([]);
+      resetOutputs();
+      updateUi();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
     /* ---------- 2. Talk to our backend ---------- */
     async function callApi(payload) {
+      if (!navigator.onLine) {
+        const off = new Error("offline");
+        off.offline = true;
+        throw off;
+      }
       const res = await fetch("/api/explain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -255,15 +404,17 @@
       if (!res.ok) {
         const err = new Error("api " + res.status);
         err.busy = res.status === 429;
+        err.tooBig = res.status === 413;
         throw err;
       }
       return res.json();
     }
 
     function friendlyError(err) {
-      return err.busy
-        ? "سروس اس وقت مصروف ہے۔ ایک منٹ بعد دوبارہ کوشش کریں۔"
-        : "معذرت، کچھ مسئلہ ہو گیا۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔";
+      if (err.offline) return "انٹرنیٹ بند ہے۔ کنکشن چیک کریں اور دوبارہ کوشش کریں۔";
+      if (err.tooBig) return "تصاویر بہت بھاری ہیں۔ کوئی صفحہ ہٹا کر دوبارہ کوشش کریں۔";
+      if (err.busy) return "سروس اس وقت مصروف ہے۔ ایک منٹ بعد دوبارہ کوشش کریں۔";
+      return "معذرت، کچھ مسئلہ ہو گیا۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔";
     }
 
     function showError(msg, withRetry = true) {
@@ -278,12 +429,12 @@
     }
 
     async function explain() {
-      if (!imageBase64) return;
+      if (!pages.length) return;
       resetOutputs();
       $("loading").classList.remove("hidden");
       $("go").disabled = true;
       try {
-        const data = await callApi({ image: imageBase64, mediaType: "image/jpeg" });
+        const data = await callApi({ images: pages, mediaType: "image/jpeg" });
         render(data);
       } catch (err) {
         showError(friendlyError(err));
@@ -303,6 +454,50 @@
         ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
+    const RISK = {
+      likely:     { cls: "scam-likely",     title: "🚨 خبردار! یہ دھوکا لگتا ہے",
+                    voice: "خبردار۔ اس پیغام میں دھوکے کی نشانیاں ہیں۔ کوئی کوڈ یا پیسے نہ بھیجیں۔ " },
+      possible:   { cls: "scam-possible",   title: "⚠️ احتیاط کریں، اس میں مشکوک نشانیاں ہیں",
+                    voice: "احتیاط کریں۔ اس میں مشکوک نشانیاں ہیں۔ پہلے ادارے سے تصدیق کریں۔ " },
+      unverified: { cls: "scam-unverified", title: "🔎 اس پیغام کی تصدیق ضروری ہے", voice: "" },
+      none:       { cls: "scam-none",       title: "✅ کوئی مشکوک نشانی نہیں ملی", voice: "" },
+    };
+
+    // Draws the scam card and returns a warning sentence to put before the voice
+    function renderScam(d) {
+      const box = $("scam");
+      const r = RISK[d.scam_risk] || RISK.none;
+      const reasons = d.scam_reasons || [];
+      let html = "<b>" + r.title + "</b>";
+
+      if (reasons.length) {
+        html += "<ul class='reasons'>" + reasons.map((x) =>
+          "<li>" + escapeHtml(x.reason_ur) +
+          (x.evidence ? "<br><span class='ev' dir='auto'>«" + escapeHtml(x.evidence) + "»</span>" : "") +
+          "</li>").join("") + "</ul>";
+      }
+
+      if (d.scam_risk === "likely" || d.scam_risk === "possible") {
+        html += "<p>❌ لنک نہ کھولیں • ❌ کوئی کوڈ، پن یا پیسے نہ بھیجیں • ❌ پیغام میں دیے گئے نمبر پر کال نہ کریں</p>" +
+                "<p>✅ تصدیق کے لیے ادارے کا سرکاری نمبر اپنے کارڈ، بل یا آفیشل ایپ سے لیں۔</p>" +
+                "<button id='sentBtn' class='btn secondary small'>🚨 میں یہ بھیج چکا/چکی ہوں</button>";
+      } else if (d.scam_risk === "unverified") {
+        html += "<p>اس میں خطرے کی واضح نشانیاں نہیں ملیں، لیکن تصویر دیکھ کر یہ ثابت نہیں ہو سکتا کہ پیغام اصلی ہے۔ کوئی رقم دینے یا معلومات بتانے سے پہلے ادارے کے سرکاری نمبر یا ایپ سے خود تصدیق کریں۔</p>";
+      } else {
+        html += "<p class='note'>پھر بھی کوئی رقم دینے سے پہلے ادارے سے تصدیق کر لیں۔</p>";
+      }
+
+      box.className = "card " + r.cls;
+      box.innerHTML = html;
+
+      const sent = $("sentBtn");
+      if (sent) sent.addEventListener("click", () => {
+        $("emergency").open = true;
+        $("emergency").scrollIntoView({ behavior: "smooth" });
+      });
+      return r.voice;
+    }
+
     function render(d) {
       if (!d.readable) {
         // Not an error: the photo was blurry or not a document
@@ -310,31 +505,7 @@
         return;
       }
 
-      // Scam banner with the exact reasons found
-      const risk = d.scam_risk;
-      const signals = (d.scam_signals_ur || []).filter(Boolean);
-      const flagged = risk === "likely" || risk === "possible";
-      const scam = $("scam");
-      scam.className = "card hidden";
-      if (flagged) {
-        scam.className = "card " + (risk === "likely" ? "scam-likely" : "scam-possible");
-        let html = "⚠️ <b>" + (risk === "likely" ? "خبردار! یہ دھوکا لگتا ہے" : "احتیاط کریں! اس میں شک کی نشانیاں ہیں") + "</b>";
-        if (d.scam_note_ur) html += "<br>" + escapeHtml(d.scam_note_ur);
-        if (signals.length) {
-          html += "<ul style='margin:6px 0 0;padding-right:20px'>" +
-            signals.map((s) => "<li>" + escapeHtml(s) + "</li>").join("") + "</ul>";
-        }
-        scam.innerHTML = html;
-      }
-
-      // "Verify first" reminder for messages and notifications
-      const verify = $("verify");
-      if (d.verify_tip_ur) {
-        verify.textContent = "🔎 " + d.verify_tip_ur;
-        verify.classList.remove("hidden");
-      } else {
-        verify.classList.add("hidden");
-      }
+      const warnVoice = renderScam(d);
 
       $("docType").textContent = d.doc_type_ur || "";
       $("summary").textContent = d.summary_ur || "";
@@ -359,13 +530,19 @@
       });
       $("stepsCard").classList.toggle("hidden", !steps.length);
 
-      voiceScript = d.voice_script_ur || d.summary_ur || "";
+      // Deadline -> calendar button
+      deadline = d.deadline && d.deadline.date ? d.deadline : null;
+      $("deadlineCard").classList.toggle("hidden", !deadline);
+      if (deadline) {
+        $("calBtn").textContent = "📅 آخری تاریخ یاد دہانی میں شامل کریں (" + deadline.date + ")";
+      }
+
+      voiceScript = warnVoice + (d.voice_script_ur || d.summary_ur || "");
 
       // Text for WhatsApp / copy
-      const lines = [];
-      if (risk === "likely") lines.push("⚠️ خبردار: یہ میسج دھوکا لگتا ہے!", "");
-      else if (risk === "possible") lines.push("⚠️ احتیاط: اس میں شک کی نشانیاں ہیں۔", "");
-      lines.push("📄 " + (d.doc_type_ur || "کاغذ"));
+      const lines = ["📄 " + (d.doc_type_ur || "کاغذ")];
+      if (d.scam_risk === "likely") lines.push("🚨 خبردار: یہ پیغام دھوکا لگتا ہے۔");
+      else if (d.scam_risk === "possible") lines.push("⚠️ احتیاط: اس پیغام میں مشکوک نشانیاں ہیں۔");
       if (d.summary_ur) lines.push(d.summary_ur);
       if (facts.length) {
         lines.push("", "اہم باتیں:");
@@ -382,22 +559,57 @@
       $("result").scrollIntoView({ behavior: "smooth" });
     }
 
+    /* ---------- Calendar reminder (.ics file) ---------- */
+    function icsEscape(s) {
+      return String(s).replace(/[\\,;]/g, (m) => "\\" + m).replace(/\r?\n/g, " ");
+    }
+    $("calBtn").addEventListener("click", () => {
+      if (!deadline) return;
+      const start = deadline.date.replace(/-/g, "");
+      const next = new Date(deadline.date + "T00:00:00Z");
+      next.setUTCDate(next.getUTCDate() + 1);
+      const end = next.toISOString().slice(0, 10).replace(/-/g, "");
+      const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+      const title = deadline.label_ur || "آخری تاریخ";
+      const ics = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Roshnai//UR",
+        "BEGIN:VEVENT",
+        "UID:" + Date.now() + "@roshnai",
+        "DTSTAMP:" + stamp,
+        "DTSTART;VALUE=DATE:" + start,
+        "DTEND;VALUE=DATE:" + end,
+        "SUMMARY:" + icsEscape(title),
+        "DESCRIPTION:" + icsEscape("روشنائی کی یاد دہانی"),
+        "BEGIN:VALARM", "TRIGGER:-P1D", "ACTION:DISPLAY", "DESCRIPTION:Reminder", "END:VALARM",
+        "END:VEVENT", "END:VCALENDAR",
+      ].join("\r\n");
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "roshnai-reminder.ics";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+
     /* ---------- 4. Questions about the paper ---------- */
     async function ask(question) {
       const q = (question || "").trim();
-      if (!q || !imageBase64) return;
+      if (!q || !pages.length) return;
       $("askBtn").disabled = true;
       $("askError").classList.add("hidden");
       $("answerBox").classList.add("hidden");
       $("askLoading").classList.remove("hidden");
       try {
-        const d = await callApi({ image: imageBase64, mediaType: "image/jpeg", question: q });
+        const d = await callApi({ images: pages, mediaType: "image/jpeg", question: q });
         $("answerText").textContent = d.answer_ur || "";
         answerScript = d.voice_script_ur || d.answer_ur || "";
         $("answerBox").classList.remove("hidden");
       } catch (err) {
         $("askError").textContent = friendlyError(err);
         $("askError").classList.remove("hidden");
+        showDebug(err && err.message ? err.message : String(err));
       } finally {
         $("askLoading").classList.add("hidden");
         $("askBtn").disabled = false;
@@ -411,6 +623,33 @@
         ask(chip.dataset.q);
       })
     );
+
+    // Ask by speaking (only on browsers that support speech recognition)
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) $("mic").classList.remove("hidden");
+    $("mic").addEventListener("click", () => {
+      if (!SR) return;
+      try {
+        const rec = new SR();
+        rec.lang = "ur-PK";
+        rec.interimResults = false;
+        rec.maxAlternatives = 1;
+        $("mic").textContent = "🎙️ سن رہا ہوں...";
+        rec.onresult = (e) => {
+          const t = e.results[0][0].transcript;
+          $("question").value = t;
+          ask(t);
+        };
+        rec.onerror = () => {
+          $("askError").textContent = "آواز سمجھ نہیں آئی۔ دوبارہ کوشش کریں یا لکھ کر پوچھیں۔";
+          $("askError").classList.remove("hidden");
+        };
+        rec.onend = () => { $("mic").textContent = "🎤"; };
+        rec.start();
+      } catch (e) {
+        $("mic").textContent = "🎤";
+      }
+    });
 
     /* ---------- 5. Voice (browser text-to-speech, free) ---------- */
     function getUrduVoice() {
@@ -448,7 +687,6 @@
     $("testVoice").addEventListener("click", () =>
       speakText("السلام علیکم۔ یہ روشنائی کی آواز کا ٹیسٹ ہے۔"));
 
-    // Speed buttons
     document.querySelectorAll(".speed button").forEach((btn) =>
       btn.addEventListener("click", () => {
         speechRate = parseFloat(btn.dataset.rate);
